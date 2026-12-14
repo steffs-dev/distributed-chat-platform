@@ -1,0 +1,65 @@
+# ---------- Maven ----------
+target/
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+.mvn/.gradle-enterprise/
+pom.xml.versionsBackup
+release.properties
+*.jar.original
+
+# ---------- Секреты и локальная конфигурация ----------
+# Всё содержимое secrets/ кроме шаблона.
+# ВАЖНО: именно "secrets/*", а не "secrets/" — иначе negation ниже не сработает.
+secrets/*
+!secrets/secrets.example.yaml
+
+.env
+.env.local
+docker-compose.override.yml
+
+# Локальные профили Spring (могут содержать пароли и пути)
+**/src/main/resources/application-local.y*ml
+**/src/test/resources/application-local.y*ml
+
+# ---------- Файловое хранилище приложения ----------
+# chat.attachments.root = ./data/attachments
+# props.tempPath()     = ./data/uploads-tmp  (resolveSibling)
+/data/
+attachments/
+uploads-tmp/
+avatars/
+
+# ---------- Логи и дампы JVM ----------
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+.attach_pid*
+*.hprof
+
+# ---------- Покрытие и отчёты ----------
+jacoco.exec
+*.exec
+.spring-modulith-docs/
+load-tests/target/
+
+# ---------- IntelliJ IDEA ----------
+.idea/
+.kilo/
+*.iml
+*.ipr
+*.iws
+out/
+http-client.private.env.json
+
+# ---------- ОС ----------
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# ---------- Прочее ----------
+*.tmp
+*.bak
+*.swp
+*~

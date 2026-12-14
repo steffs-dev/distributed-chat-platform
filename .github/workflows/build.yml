@@ -1,0 +1,224 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - '.github/ISSUE_TEMPLATE/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run-e2e:
+        description: 'Запустить E2E-тесты (требуется живой стенд из 3 процессов)'
+        type: boolean
+        default: false
+
+# Least-privilege: чтение содержимого + комментарии Codecov в PR.
+# id-token: write нужен для OIDC (tokenless-аплоад Codecov).
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+# Отменять предыдущий запуск, если пришёл новый коммит в тот же ref
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ============================================================
+  # Основная сборка: verify + coverage + артефакты
+  # ============================================================
+  build:
+    name: Build & Test (JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      # Секрет для JWT читается Spring Boot через relaxed binding:
+      # CHAT_SECURITY_JWT_SECRET → chat.security.jwt.secret
+      # Длина ≥ 32 байт — HS256 требует 256-битный ключ.
+      CHAT_SECURITY_JWT_SECRET: test-secret-key-at-least-32-bytes-long-123456
+      MAVEN_OPTS: -Xmx1g
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Make mvnw executable
+        # На Windows при пуше файл может потерять +x бит
+        run: chmod +x ./mvnw
+
+      - name: Verify (build + tests + jacoco)
+        # -B batch mode, -ntp no transfer progress — чище лог в CI
+        run: ./mvnw -B -ntp clean verify
+
+      # ------------------------------------------------------------
+      # Codecov: СТРОГО один модуль = один файл = один флаг.
+      # Никаких glob'ов на все модули и списков флагов в одном шаге:
+      # иначе каждый флаг тегирует полный отчёт и все бейджи
+      # показывают одинаковый агрегат вместо по-модульных цифр.
+      # Флаги должны совпадать с codecov.yml → flags:
+      # ------------------------------------------------------------
+
+      - name: Codecov — chat-common
+        if: always()
+        uses: codecov/codecov-action@v5
+        with:
+          files: chat-common/target/site/jacoco/jacoco.xml
+          flags: chat-common
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: false
+
+      - name: Codecov — chat-api
+        if: always()
+        uses: codecov/codecov-action@v5
+        with:
+          files: chat-api/target/site/jacoco/jacoco.xml
+          flags: chat-api
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: false
+
+      - name: Codecov — chat-gateway
+        if: always()
+        uses: codecov/codecov-action@v5
+        with:
+          files: chat-gateway/target/site/jacoco/jacoco.xml
+          flags: chat-gateway
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: false
+
+      - name: Codecov — chat-worker
+        if: always()
+        uses: codecov/codecov-action@v5
+        with:
+          files: chat-worker/target/site/jacoco/jacoco.xml
+          flags: chat-worker
+          disable_search: true
+          use_oidc: true
+          fail_ci_if_error: false
+
+      # ------------------------------------------------------------
+      # Артефакты: отчёты тестов и HTML-покрытие
+      # ------------------------------------------------------------
+
+      - name: Upload surefire reports (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: |
+            **/target/surefire-reports/**
+            **/target/failsafe-reports/**
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload JaCoCo HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-html
+          path: '**/target/site/jacoco/**'
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ============================================================
+  # E2E: только вручную через workflow_dispatch + input run-e2e
+  # Требует docker-compose + 3 запущенных jar (api/worker/gateway)
+  # ============================================================
+  e2e:
+    name: E2E tests
+    if: github.event_name == 'workflow_dispatch' && inputs.run-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: []          # не зависит от build — e2e самодостаточен
+    env:
+      CHAT_SECURITY_JWT_SECRET: test-secret-key-at-least-32-bytes-long-123456
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Make mvnw executable
+        run: chmod +x ./mvnw
+
+      - name: Prepare secrets
+        # compose ссылается на secrets/secrets.yaml
+        run: cp secrets/secrets.example.yaml secrets/secrets.yaml
+
+      - name: Build artifacts
+        run: ./mvnw -B -ntp -DskipTests clean install
+
+      - name: Start infra (docker compose)
+        run: docker compose up -d --wait
+
+      - name: Start chat-api
+        run: |
+          nohup java -jar chat-api/target/chat-api-0.0.1-SNAPSHOT.jar > chat-api.log 2>&1 &
+          echo "api_pid=$!" >> $GITHUB_ENV
+
+      - name: Start chat-worker
+        run: |
+          nohup java -jar chat-worker/target/chat-worker-0.0.1-SNAPSHOT.jar > chat-worker.log 2>&1 &
+          echo "worker_pid=$!" >> $GITHUB_ENV
+
+      - name: Start chat-gateway
+        run: |
+          nohup java -jar chat-gateway/target/chat-gateway-0.0.1-SNAPSHOT.jar > chat-gateway.log 2>&1 &
+          echo "gateway_pid=$!" >> $GITHUB_ENV
+
+      - name: Wait for ports 8081/8082/8083
+        run: |
+          for port in 8081 8082 8083; do
+            echo "Waiting for :$port ..."
+            for i in $(seq 1 60); do
+              if (echo > /dev/tcp/localhost/$port) 2>/dev/null; then
+                echo "  :$port ready"
+                break
+              fi
+              sleep 2
+            done
+          done
+
+      - name: Run E2E
+        run: |
+          ./mvnw -B -ntp test -pl chat-e2e \
+            -DskipTests=false \
+            -DskipE2E=false \
+            -Dtest.excludedGroups= \
+            -Dgroups=e2e
+
+      - name: Dump logs (on failure)
+        if: failure()
+        run: |
+          for f in chat-api.log chat-worker.log chat-gateway.log; do
+            echo "=== $f ==="
+            tail -n 200 "$f" || true
+          done
+          docker compose logs --no-color || true
+
+      - name: Stop processes & infra
+        if: always()
+        run: |
+          kill $api_pid $worker_pid $gateway_pid 2>/dev/null || true
+          docker compose down -v || true

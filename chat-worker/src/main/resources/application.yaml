@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: chat-worker
+
+  config:
+    import: optional:file:./secrets/secrets.yaml,optional:configtree:/run/secrets/
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/chat_db}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 2
+      pool-name: chat-worker-pool
+
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+
+  messages:
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+server:
+  port: ${SERVER_PORT:8083}
+
+logging:
+  level:
+    ru.otus.java.advanced.graduation.chatworker: DEBUG
+    org.apache.kafka: WARN
