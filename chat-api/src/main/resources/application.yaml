@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: chat-api
+
+  config:
+    import: optional:file:./secrets/secrets.yaml,optional:configtree:/run/secrets/
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/chat_db}
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 10
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: chat-api-pool
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 5s
+      repositories:
+        enabled: false
+
+  kafka:
+    admin:
+      fail-fast: true
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: chat-api
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+      missing-topics-fatal: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: false
+    republish-outstanding-events-on-restart: false
+
+  messages:
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8081}
+  tomcat:
+    max-swallow-size: -1
+
+chat:
+  security:
+    jwt:
+      expiration-in-ms: 86400000
+
+logging:
+  level:
+    ru.otus.java.advanced.graduation: DEBUG
+    org.springframework.modulith: INFO
+    org.apache.kafka: WARN
+    org.springframework.kafka: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

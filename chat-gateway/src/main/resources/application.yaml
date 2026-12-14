@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: chat-gateway
+
+  config:
+    import: optional:file:./secrets/secrets.yaml,optional:configtree:/run/secrets/
+
+  main:
+    web-application-type: reactive
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 5s
+      repositories:
+        enabled: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: chat-gateway
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: latest
+      enable-auto-commit: false
+    listener:
+      missing-topics-fatal: false
+
+  messages:
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+server:
+  port: ${SERVER_PORT:8082}
+
+logging:
+  level:
+    ru.otus.java.advanced.graduation.chatgateway: DEBUG
+    org.apache.kafka: WARN
+    org.springframework.kafka: INFO
+
+gateway:
+  instance-id: ${GATEWAY_INSTANCE_ID:}

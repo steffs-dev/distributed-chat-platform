@@ -1,0 +1,11 @@
+spring:
+  main:
+    banner-mode: off
+  flyway:
+    enabled: true
+logging:
+  level:
+    org.apache.kafka: WARN
+    org.springframework.kafka: WARN
+    org.testcontainers: WARN
+    com.github.dockerjava: WARN

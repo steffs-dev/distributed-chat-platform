@@ -1,0 +1,3 @@
+spring:
+  application:
+    name: chat-e2e
