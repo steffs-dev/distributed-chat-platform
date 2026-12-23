@@ -300,13 +300,10 @@ E2E отключены по умолчанию (`excludedGroups=e2e` и `skipE2E
 
 | Модуль | Флаг | Компонент | Порог (`codecov.yml`) | Бейдж |
 | --- | --- | --- | --- | --- |
-| chat-api | chat-api | api | **80 %** | ![api](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-api) |
-| chat-gateway | chat-gateway | gateway | **80 %** | ![gw](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-gateway) |
-| chat-worker | chat-worker | worker | **80 %** | ![worker](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-worker) |
-| chat-common | chat-common | common | — | ![common](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-common) |
-
-<!-- После мержа PR изменить ветку в таблице выше на main-->
-
+| chat-api | chat-api | api | **80 %** | ![api](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-api) |
+| chat-gateway | chat-gateway | gateway | **80 %** | ![gw](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-gateway) |
+| chat-worker | chat-worker | worker | **80 %** | ![worker](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-worker) |
+| chat-common | chat-common | common | — | ![common](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-common) |
 
 **Правила, заданные в `codecov.yml`:**
 
