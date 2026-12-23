@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>ru.otus.java.advanced.graduation</groupId>
+    <artifactId>destributed_chat_platform</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>Distributed Chat Platform</name>
+    <description>Модульный монолит + WebSocket-шлюз + Kafka</description>
+
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>chat-common</module>
+        <module>chat-api</module>
+        <module>chat-gateway</module>
+        <module>chat-worker</module>
+        <module>chat-e2e</module>
+    </modules>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.release>${java.version}</maven.compiler.release>
+        <spring-boot.version>3.3.5</spring-boot.version>
+        <spring-modulith.version>1.2.5</spring-modulith.version>
+        <lombok.version>1.18.34</lombok.version>
+        <testcontainers.version>1.21.3</testcontainers.version>
+        <jacoco.version>0.8.12</jacoco.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <argLine></argLine>
+
+        <test.excludedGroups>e2e</test.excludedGroups>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- ВАЖНО: порядок значим. testcontainers-bom объявлен ПЕРЕД boot-dependencies,
+                 чтобы победить управляемую Boot версией 1.19.8. Не переставлять. -->
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.modulith</groupId>
+                <artifactId>spring-modulith-bom</artifactId>
+                <version>${spring-modulith.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                    <configuration>
+                        <excludes>
+                            <exclude>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                            </exclude>
+                        </excludes>
+                    </configuration>
+                </plugin>
+
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <release>${java.version}</release>
+                        <parameters>true</parameters>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-configuration-processor</artifactId>
+                                <version>${spring-boot.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
+
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.6.0</version>
+                    <configuration>
+                        <argLine>@{argLine} -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading</argLine>
+                        <systemPropertyVariables>
+                            <api.version>1.43</api.version>
+                        </systemPropertyVariables>
+                        <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <exclude>**/enums/**</exclude>
+                        <exclude>**/constants/**</exclude>
+                        <exclude>**/dto/**</exclude>
+                        <exclude>**/*Properties.class</exclude>
+                        <exclude>**/*Application.class</exclude>
+                        <exclude>**/generated/**</exclude>
+                        <!-- Тривиальные конфигурации: бины без логики -->
+                        <exclude>**/config/core/*Config.class</exclude>
+                        <exclude>**/config/kafka/KafkaTopicsConfig.class</exclude>
+                        <exclude>**/chatgateway/config/**</exclude>
+                        <exclude>**/chatcommon/config/**</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>jacoco-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-report</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

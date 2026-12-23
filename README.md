@@ -1,9 +1,5 @@
 # 🌐 Distributed Chat Platform
 
-[![codecov](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg)](https://codecov.io/gh/steffs-dev/distributed-chat-platform)
-
-<!-- Раскомментировать после мержа PR и заменить строки выше:
-[![build](https://github.com/steffs-dev/distributed-chat-platform/actions/workflows/build.yml/badge.svg)](https://github.com/steffs-dev/distributed-chat-platform/actions/workflows/build.yml)
 [![codecov](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg)](https://codecov.io/gh/steffs-dev/distributed-chat-platform)
 -->
 
@@ -304,13 +300,10 @@ E2E отключены по умолчанию (`excludedGroups=e2e` и `skipE2E
 
 | Модуль | Флаг | Компонент | Порог (`codecov.yml`) | Бейдж |
 | --- | --- | --- | --- | --- |
-| chat-api | chat-api | api | **80 %** | ![api](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-api) |
-| chat-gateway | chat-gateway | gateway | **80 %** | ![gw](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-gateway) |
-| chat-worker | chat-worker | worker | **80 %** | ![worker](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-worker) |
-| chat-common | chat-common | common | — | ![common](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/initial-project/graph/badge.svg?flag=chat-common) |
-
-<!-- После мержа PR изменить ветку в таблице выше на main-->
-
+| chat-api | chat-api | api | **80 %** | ![api](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-api) |
+| chat-gateway | chat-gateway | gateway | **80 %** | ![gw](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-gateway) |
+| chat-worker | chat-worker | worker | **80 %** | ![worker](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-worker) |
+| chat-common | chat-common | common | — | ![common](https://codecov.io/gh/steffs-dev/distributed-chat-platform/branch/main/graph/badge.svg?flag=chat-common) |
 
 **Правила, заданные в `codecov.yml`:**
 
@@ -331,17 +324,16 @@ E2E отключены по умолчанию (`excludedGroups=e2e` и `skipE2E
 
 Дополнительно к порогам Codecov, целевые значения по модулям (по последнему прогону):
 
-| Модуль | Строки | Ветки | Инструкции | Статус |
-| --- | --- | --- | --- | --- |
-| chat-common | ~96 % | 100 % | ~95 % | 🟢 в норме |
-| chat-worker | 100 % | 100 % | 100 % | 🟢 в норме |
-| chat-api | ~94 % | ~80 % | ~92 % | 🟢 строки > 85 %; ветки ниже цели 90 % |
-| chat-gateway | ~99 % | ~92 % | ~97 % | 🟢 выше порога 75 % |
-| **Aggregate** | **~95,3 %** | **~82,9 %** | **~94,1 %** | 🟢 |
+| Модуль | Строки | Ветки | Инструкции | 
+| --- | --- | --- | --- | 
+| chat-common | ~96 % | 100 % | ~95 % | 
+| chat-worker | 100 % | 100 % | 100 % | 
+| chat-api | ~94 % | ~80 % | ~92 % | 
+| chat-gateway | ~99 % | ~92 % | ~97 % | 
+| **Aggregate** | **~95,3 %** | **~82,9 %** | **~94,1 %** | 
 
-Разрыв между строками (95,3 %) и ветвлениями (82,9 %) — непройденные альтернативные пути:
-обработчики редких ошибок ввода-вывода, границы `null` и пустых коллекций.
-Цель — довести ветвления до 90 %+ (см. Roadmap).
+Разрыв между строками (95,3 %) и ветвлениями (82,9 %) — непройденные альтернативные пути.
+Цель — довести ветвления до 95 %+.
 
 ## 🚀 Нагрузочное тестирование
 
@@ -500,7 +492,7 @@ DLT обязан иметь столько же партиций, сколько
 ### Производительность
 
 - 📄 **Пагинация истории:** отдаётся последние N без «загрузить ещё»
-- ✅ **Статус прочтения:** счётчик непрочитанных живёт только в памяти клиента, серверное `last_read_at` не используется
+- ✅ **Статус прочтения:** счётчик непрочитанных живёт только в памяти клиента
 
 ### Тесты и покрытие
 

@@ -1,0 +1,70 @@
+codecov:
+  require_ci_to_pass: true
+  notify:
+    # ждём все 4 flag-аплоада (common/api/gateway/worker),
+    # иначе статусы и комментарий придут после первого модуля
+    after_n_builds: 4
+
+coverage:
+  precision: 2
+  round: down
+  range: "70...100"
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+      api:
+        flags: [chat-api]
+        target: 80%
+      gateway:
+        flags: [chat-gateway]
+        target: 80%
+      worker:
+        flags: [chat-worker]
+        target: 80%
+    patch:
+      default:
+        target: 80%
+
+flags:
+  chat-common:
+    paths: [chat-common/src/main/java/]
+    carryforward: true
+  chat-api:
+    paths: [chat-api/src/main/java/]
+    carryforward: true
+  chat-gateway:
+    paths: [chat-gateway/src/main/java/]
+    carryforward: true
+  chat-worker:
+    paths: [chat-worker/src/main/java/]
+    carryforward: true
+
+component_management:
+  individual_components:
+    - component_id: common
+      name: chat-common
+      paths: ["chat-common/src/main/java/**"]
+    - component_id: api
+      name: chat-api
+      paths: ["chat-api/src/main/java/**"]
+    - component_id: gateway
+      name: chat-gateway
+      paths: ["chat-gateway/src/main/java/**"]
+    - component_id: worker
+      name: chat-worker
+      paths: ["chat-worker/src/main/java/**"]
+
+comment:
+  layout: "reach, diff, flags, components, files, footer"
+  behavior: default
+  require_changes: false
+
+ignore:
+  - "**/dto/**"
+  - "**/enums/**"
+  - "**/constants/**"
+  - "**/*Properties.java"
+  - "**/*Application.java"
+  - "chat-e2e/**"
