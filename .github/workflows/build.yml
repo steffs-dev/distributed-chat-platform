@@ -8,6 +8,9 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     branches: [main]
+    # labeled обязателен: навешивание метки создаёт новое событие,
+    # только так можно запустить e2e, не делая новый коммит
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       run-e2e:
@@ -22,7 +25,8 @@ permissions:
   pull-requests: write
   id-token: write
 
-# Отменять предыдущий запуск, если пришёл новый коммит в тот же ref
+# Отменять предыдущий запуск, если пришёл новый коммит в тот же ref.
+# Внимание: навешивание метки тоже создаёт новый run и отменит текущий.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -136,12 +140,20 @@ jobs:
           if-no-files-found: ignore
 
   # ============================================================
-  # E2E: только вручную через workflow_dispatch + input run-e2e
-  # Требует docker-compose + 3 запущенных jar (api/worker/gateway)
+  # E2E: по метке run-e2e на PR ИЛИ вручную через workflow_dispatch.
+  # Требует docker-compose + 3 запущенных jar (api/worker/gateway).
+  #
+  # Условие читает github.event.inputs, а не inputs: значения там
+  # строки ('true'/'false'), тогда как inputs.run-e2e — boolean.
+  # Смешивать нельзя, сравнение с 'true' было бы всегда ложным.
   # ============================================================
   e2e:
     name: E2E tests
-    if: github.event_name == 'workflow_dispatch' && inputs.run-e2e
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+       github.event.inputs['run-e2e'] == 'true')
+      || (github.event_name == 'pull_request' &&
+          contains(github.event.pull_request.labels.*.name, 'run-e2e'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: []          # не зависит от build — e2e самодостаточен
@@ -163,15 +175,41 @@ jobs:
         run: chmod +x ./mvnw
 
       - name: Prepare secrets
-        # compose ссылается на secrets/secrets.yaml
+        # compose и приложения ссылаются на secrets/secrets.yaml
         run: cp secrets/secrets.example.yaml secrets/secrets.yaml
 
       - name: Build artifacts
+        # install нужен: chat-e2e резолвит chat-common из локального репозитория
         run: ./mvnw -B -ntp -DskipTests clean install
 
       - name: Start infra (docker compose)
-        run: docker compose up -d --wait
+        run: docker compose up -d --wait --wait-timeout 180
 
+      # KAFKA_AUTO_CREATE_TOPICS_ENABLE=false, а NewTopic-бины объявлены
+      # только для incoming и incoming.DLT. Остальные создаём явно,
+      # иначе worker не сможет публиковать и тест повиснет на ожидании.
+      - name: Create remaining Kafka topics
+        run: |
+          for t in chat.messages.outbound chat.messages.deleted \
+                   chat.messages.rejected chat.new-conversation; do
+            docker exec chat-kafka /opt/kafka/bin/kafka-topics.sh \
+              --bootstrap-server localhost:9092 --create --if-not-exists \
+              --topic "$t" --partitions 3 --replication-factor 1
+          done
+          docker exec chat-kafka /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server localhost:9092 --list
+
+      - name: Check DLT partition count
+        # Дубль NewTopic (KafkaErrorHandlingConfig.incomingDlt с 1 партицией
+        # против KafkaTopicsConfig с 3) даёт недетерминированный результат.
+        # Happy-path e2e это не ломает, но DLT-публикация сломается.
+        run: |
+          docker exec chat-kafka /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server localhost:9092 \
+            --describe --topic chat.messages.incoming.DLT || true
+          echo "::notice::Если PartitionCount=1 — удалите incomingDlt() из KafkaErrorHandlingConfig"
+
+      # Все три процесса — из корня репозитория, иначе не найдут secrets/secrets.yaml
       - name: Start chat-api
         run: |
           nohup java -jar chat-api/target/chat-api-0.0.1-SNAPSHOT.jar > chat-api.log 2>&1 &
@@ -187,25 +225,46 @@ jobs:
           nohup java -jar chat-gateway/target/chat-gateway-0.0.1-SNAPSHOT.jar > chat-gateway.log 2>&1 &
           echo "gateway_pid=$!" >> $GITHUB_ENV
 
-      - name: Wait for ports 8081/8082/8083
+      # 8083 НЕ ждём: у chat-worker нет spring-boot-starter-web,
+      # embedded-сервер не поднимается, server.port в его yaml инертен.
+      - name: Wait for API and Gateway
         run: |
-          for port in 8081 8082 8083; do
-            echo "Waiting for :$port ..."
-            for i in $(seq 1 60); do
-              if (echo > /dev/tcp/localhost/$port) 2>/dev/null; then
-                echo "  :$port ready"
-                break
-              fi
+          for port in 8081 8082; do
+            ok=0
+            for i in $(seq 1 90); do
+              if (echo > /dev/tcp/127.0.0.1/$port) 2>/dev/null; then ok=1; break; fi
               sleep 2
             done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::port $port is not open"
+              tail -n 200 chat-api.log chat-gateway.log || true
+              exit 1
+            fi
+            echo ":$port ready"
           done
 
+      - name: Wait for worker startup
+        run: |
+          for i in $(seq 1 60); do
+            if grep -q "Started ChatWorkerApplication" chat-worker.log 2>/dev/null; then
+              echo "worker ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::worker did not start"
+          tail -n 200 chat-worker.log || true
+          exit 1
+
+      # E2E отключены дважды: excludedGroups=e2e в родителе и
+      # skipTests=${skipE2E} в chat-e2e. Снимаем оба фильтра.
+      # test.excludedGroups=none, а не пустая строка — однозначнее.
       - name: Run E2E
         run: |
           ./mvnw -B -ntp test -pl chat-e2e \
             -DskipTests=false \
             -DskipE2E=false \
-            -Dtest.excludedGroups= \
+            -Dtest.excludedGroups=none \
             -Dgroups=e2e
 
       - name: Dump logs (on failure)
@@ -213,9 +272,20 @@ jobs:
         run: |
           for f in chat-api.log chat-worker.log chat-gateway.log; do
             echo "=== $f ==="
-            tail -n 200 "$f" || true
+            tail -n 300 "$f" || true
           done
           docker compose logs --no-color || true
+
+      - name: Upload logs and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            chat-*.log
+            chat-e2e/target/surefire-reports/**
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Stop processes & infra
         if: always()
